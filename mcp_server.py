@@ -27,55 +27,67 @@ SERVER_VERSION = "0.1.0"
 TOOLS = [
     {
         "name": "get_site",
-        "description": "الموقع وآخر فحص: الدرجة وعدد المشاكل حسب الأهمية وحالات الإصلاحات.",
+        "title": "ملخص الموقع",
+        "description": "قراءة فقط من آخر تقرير محفوظ: الموقع والدرجة وعدد المشاكل حسب الأهمية وحالات الإصلاحات. لا تجلب صفحات حية ولا تغيّر التقرير.",
         "inputSchema": {"type": "object", "properties": {}},
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True},
     },
     {
         "name": "list_issues",
-        "description": "المشاكل مرتبة: كل نوع وكم صفحة يمس وأمثلة روابط ولماذا يهم.",
+        "title": "قائمة المشاكل",
+        "description": "قراءة فقط من آخر تقرير محفوظ: المشاكل مرتبة مع النوع وعدد الصفحات وأمثلة الروابط والدليل وسبب الأهمية. لا تجلب صفحات حية ولا تغيّر التقرير.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "severity": {"type": "string", "enum": ["high", "medium", "low"]},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                "severity": {"type": "string", "enum": ["high", "medium", "low"], "description": "اختياري: تصفية حسب الأهمية."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "اختياري: أقصى عدد أنواع مشاكل تُرجع، والافتراضي 20."},
             },
         },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False, "idempotentHint": True},
     },
     {
         "name": "get_fix",
-        "description": "الإصلاح الجاهز: الخطوات والقيمة المقترحة وكل صفحة مع دليلها.",
+        "title": "الإصلاح الجاهز",
+        "description": "حدد fix_id لإصلاح موجود، أو issue_type من list_issues لتوليد إصلاح عند الحاجة وحفظه في التقرير. إذا قُدّم الاثنان يُستخدم fix_id. بدون أي منهما ترجع الأداة خطأ. ترجع الخطوات والقيمة المقترحة والدليل والصفحات المتأثرة، ولا تنشر شيئًا على الموقع.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "fix_id": {"type": "string"},
-                "issue_type": {"type": "string"},
+                "fix_id": {"type": "string", "description": "رقم إصلاح موجود مثل F1، من تقرير الموقع أو إصلاح مولد سابقًا."},
+                "issue_type": {"type": "string", "description": "نوع مشكلة من list_issues مثل missing_description."},
             },
+            "anyOf": [{"required": ["fix_id"]}, {"required": ["issue_type"]}],
         },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False, "idempotentHint": False},
     },
     {
         "name": "report_fix",
-        "description": "تسجيل ما أصلحه الوكيل ليراه صاحب الموقع في سجل الإصلاحات.",
+        "title": "تسجيل إصلاح",
+        "description": "تسجيل ما طبّقه الوكيل بعد النشر: يغيّر حالة الإصلاح إلى applied ويحفظ ملخص التغيير والملفات ووقت التسجيل في التقرير. لا يتحقق من نجاح الإصلاح؛ التحقق يتم بعدها عبر recheck_page.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "fix_id": {"type": "string"},
-                "summary": {"type": "string"},
-                "changed_files": {"type": "array", "items": {"type": "string"}},
+                "fix_id": {"type": "string", "description": "رقم الإصلاح المطبق مثل F1."},
+                "summary": {"type": "string", "description": "ملخص ما تغيّر فعليًا."},
+                "changed_files": {"type": "array", "items": {"type": "string"}, "description": "اختياري: الملفات أو الصفحات التي تغيّرت."},
             },
             "required": ["fix_id", "summary"],
         },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False, "idempotentHint": False},
     },
     {
         "name": "recheck_page",
-        "description": "إعادة فحص الصفحة المنشورة: ما اختفى وما بقي. لا يُحسب الإصلاح قبل نجاحه.",
+        "title": "إعادة فحص صفحة",
+        "description": "يجلب الصفحة المنشورة فعليًا ويتحقق هل اختفت المشكلة. حدد fix_id لإعادة فحص إصلاح معروف وتحديث حالته إلى verified أو remaining وحفظ وقت الفحص، أو حدد url مع issue_type لفحص مباشر دون حفظ حالة إصلاح. إذا قُدّم fix_id تُؤخذ الصفحة والنوع من الإصلاح نفسه. لا يُحسب الإصلاح ناجحًا قبل أن ترجع النتيجة fixed=true.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "fix_id": {"type": "string"},
-                "url": {"type": "string"},
-                "issue_type": {"type": "string"},
+                "fix_id": {"type": "string", "description": "رقم إصلاح معروف مثل F1؛ عند تقديمه تُستخدم صفحته ونوع مشكلته وتُحفظ نتيجة الفحص في حالته."},
+                "url": {"type": "string", "description": "رابط الصفحة المنشورة، مطلوب مع issue_type عند عدم تقديم fix_id."},
+                "issue_type": {"type": "string", "description": "نوع المشكلة المطلوب التحقق منها، مطلوب مع url عند عدم تقديم fix_id."},
             },
+            "anyOf": [{"required": ["fix_id"]}, {"required": ["url", "issue_type"]}],
         },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True, "idempotentHint": False},
     },
 ]
 
@@ -261,13 +273,17 @@ class SeoMcpServer:
         if method == "initialize":
             result = {
                 "protocolVersion": PROTOCOL_VERSION,
-                "capabilities": {"tools": {}},
+                "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
             }
         elif method == "ping":
             result = {}
         elif method == "tools/list":
             result = {"tools": TOOLS}
+        elif method == "resources/list":
+            result = {"resources": []}
+        elif method == "prompts/list":
+            result = {"prompts": []}
         elif method == "tools/call":
             params = request.get("params", {})
             name = params.get("name", "")

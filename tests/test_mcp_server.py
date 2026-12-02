@@ -62,6 +62,14 @@ class McpTests(unittest.TestCase):
         listed = self.server.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = [tool["name"] for tool in listed["result"]["tools"]]
         self.assertEqual(names, ["get_site", "list_issues", "get_fix", "report_fix", "recheck_page"])
+        for tool in listed["result"]["tools"]:
+            self.assertTrue(tool["title"])
+            for hint in ("readOnlyHint", "destructiveHint", "openWorldHint"):
+                self.assertIsInstance(tool["annotations"][hint], bool)
+        by_name = {tool["name"]: tool for tool in listed["result"]["tools"]}
+        self.assertTrue(by_name["get_site"]["annotations"]["readOnlyHint"])
+        self.assertFalse(by_name["report_fix"]["annotations"]["readOnlyHint"])
+        self.assertTrue(by_name["recheck_page"]["annotations"]["openWorldHint"])
 
     def test_get_site(self):
         result = self.call("get_site")

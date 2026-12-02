@@ -32,11 +32,13 @@ def make_handler(server: SeoMcpServer, token: str):
         def log_message(self, format: str, *args) -> None:  # keep logs quiet
             pass
 
-        def _send_json(self, status: int, payload: dict) -> None:
+        def _send_json(self, status: int, payload: dict, headers: dict | None = None) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
@@ -52,6 +54,12 @@ def make_handler(server: SeoMcpServer, token: str):
         def do_GET(self) -> None:
             if self.path == "/health":
                 self._send_json(200, {"ok": True, "server": SERVER_NAME, "version": SERVER_VERSION})
+            elif self.path == "/mcp":
+                self._send_json(
+                    405,
+                    {"jsonrpc": "2.0", "id": None, "error": {"code": -32000, "message": "Method not allowed: use POST for MCP requests"}},
+                    headers={"Allow": "POST"},
+                )
             else:
                 self._send_json(404, {"error": "not found"})
 

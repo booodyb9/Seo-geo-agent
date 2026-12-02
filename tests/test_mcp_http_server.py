@@ -62,6 +62,11 @@ class HttpTests(unittest.TestCase):
         status, _ = self.request("/nope")
         self.assertEqual(status, 404)
 
+    def test_get_mcp_405(self):
+        status, payload = self.request("/mcp")
+        self.assertEqual(status, 405)
+        self.assertEqual(payload["error"]["code"], -32000)
+
 
 if __name__ == "__main__":
     unittest.main()
