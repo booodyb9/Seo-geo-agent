@@ -1,0 +1,1 @@
+{"mcpServers":{"seo-geo-agent":{"args":["/path/to/seo-agent-phase1/mcp_server.py","--report","/path/to/seo-agent-phase1/reports/glass-alriyad/report.json"],"command":"python3"}}}
